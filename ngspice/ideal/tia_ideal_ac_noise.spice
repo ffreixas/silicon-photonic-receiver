@@ -1,0 +1,63 @@
+** sch_path: /foss/designs/TIA_ideal.sch
+**.subckt TIA_ideal Vout
+*.opin Vout
+V+ net1 0 1.8
+V- net2 0 -1.8
+C1 Vout 0 700f
+x1 net1 Vout net3 0 net2 OP_AMP
+C_j net4 0 75f
+R_sh net4 0 10Meg
+R_s net4 net3 20
+Rf net3 Vout 1k
+Cf net3 Vout 88.96f
+I0 net4 0 DC 25u AC 1
+**** begin user architecture code
+
+
+.control
+  ac dec 100 1k 100G
+  meas ac ZT_dB MAX vdb(Vout) from=10k to=10Meg
+  let ZT_ohm = 10^(ZT_dB/20)
+  let targ = ZT_dB - 3
+  meas ac BW_Hz WHEN vdb(Vout)=targ FALL=1
+  print ZT_dB ZT_ohm BW_Hz
+
+  noise v(Vout) I0 dec 100 1k 1.33G
+  setplot noise2
+  let in_rms = onoise_total / ac1.ZT_ohm
+  print in_rms
+.endc
+.save all
+
+
+
+**** end user architecture code
+**.ends
+
+* expanding   symbol:  OP_AMP.sym # of pins=5
+** sym_path: /foss/designs/OP_AMP.sym
+** sch_path: /foss/designs/OP_AMP.sch
+.subckt OP_AMP V+ Vout Vin- Vin+ V-
+*.iopin V+
+*.iopin V-
+*.opin Vout
+*.ipin Vin-
+*.ipin Vin+
+Q3 net1 Vin+ net2 MMBT2222 area=1
+Q4 Vout Vin- net2 MMBT2222 area=1
+Q5 net3 net3 V- MMBT2222 area=1
+Q6 net2 net3 V- MMBT2222 area=1
+Q1 net1 net1 V+ Q2N2907 area=1
+Q2 Vout net1 V+ Q2N2907 area=1
+R1 V+ net3 10k
+**** begin user architecture code
+
+
+.model MMBT2222 npn(Is = 1e-14 BF = 100 VAF = 100)
+.model Q2N2907 pnp(Is = 1e-14 BF = 100 VAF = 100)
+
+
+**** end user architecture code
+.ends
+
+.end

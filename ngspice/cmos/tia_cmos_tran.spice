@@ -1,0 +1,59 @@
+** sch_path: /foss/designs/Photodiode.spice
+**.subckt Photodiode Vout
+*.opin Vout
+C_j D 0 75f
+R_sh D 0 10Meg
+R_s D net1 20
+Rf net2 vtia 1k
+Cf net2 vtia 125f
+C_L Vout 0 25f
+C_ac net1 net2 1n
+xTIA net2 vtia cmos
+xbuffer vtia Vout buffer
+**** begin user architecture code
+
+
+.lib /foss/pdks/ciel/sky130/versions/1689ac3f2dc763876eaf967227c7dfe831b031ae/sky130A/libs.tech/ngspice/sky130.lib.spice tt
+.include /foss/designs/iph_pwl.inc
+.param vdd_val = 1.8
+
+.tran 20p 406.4n 0 20p
+.control
+run
+plot v(vout) xlimit 0 30n
+.endc
+.save all
+
+
+
+**** end user architecture code
+**.ends
+
+* expanding   symbol:  cmos.sym # of pins=2
+** sym_path: /foss/designs/cmos.sym
+** sch_path: /foss/designs/cmos.sch
+.subckt cmos Vin Vout
+*.opin Vout
+*.ipin Vin
+XM1 Vout Vin 0 0 sky130_fd_pr__nfet_01v8 L=0.15 W=10 nf=1 ad=2.9 as=2.9 pd=20.58 ps=20.58 nrd=0.029 nrs=0.029 sa=0 sb=0 sd=0
++ mult=1
+XM2 Vout Vin net1 net1 sky130_fd_pr__pfet_01v8 L=0.15 W=10 nf=1 ad=2.9 as=2.9 pd=20.58 ps=20.58 nrd=0.029 nrs=0.029 sa=0 sb=0 sd=0
++ mult=1
+Vdd net1 0 {vdd_val}
+.ends
+
+
+* expanding   symbol:  buffer.sym # of pins=2
+** sym_path: /foss/designs/buffer.sym
+** sch_path: /foss/designs/buffer.sch
+.subckt buffer Vin Vout
+*.opin Vout
+*.ipin Vin
+XM1 Vout Vin 0 0 sky130_fd_pr__nfet_01v8 L=0.15 W=4 nf=1 ad=1.16 as=1.16 pd=8.58 ps=8.58 nrd=0.0725 nrs=0.0725 sa=0 sb=0 sd=0
++ mult=1
+XM2 Vout Vin net1 net1 sky130_fd_pr__pfet_01v8 L=0.15 W=12 nf=1 ad=3.48 as=3.48 pd=24.58 ps=24.58 nrd=0.0241666666666667
++ nrs=0.0241666666666667 sa=0 sb=0 sd=0 mult=1
+Vdd net1 0 {vdd_val}
+.ends
+
+.end

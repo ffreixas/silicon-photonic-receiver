@@ -1,0 +1,55 @@
+** sch_path: /foss/designs/TIA_ideal.sch
+**.subckt TIA_ideal Vout
+*.opin Vout
+V+ net1 0 1.8
+V- net2 0 -1.8
+C1 Vout 0 700f
+x1 net1 Vout net3 0 net2 OP_AMP
+C_j D 0 75f
+R_sh D 0 10Meg
+R_s D net3 20
+Rf net3 Vout 1k
+Cf net3 Vout 88.96f
+**** begin user architecture code
+
+
+.include /foss/designs/iph_pwl.inc
+
+.tran 20p 406.4n 0 20p
+.control
+  run
+  plot v(Vout) xlimit 0 30n
+.endc
+.save all
+
+
+**** end user architecture code
+**.ends
+
+* expanding   symbol:  OP_AMP.sym # of pins=5
+** sym_path: /foss/designs/OP_AMP.sym
+** sch_path: /foss/designs/OP_AMP.sch
+.subckt OP_AMP V+ Vout Vin- Vin+ V-
+*.iopin V+
+*.iopin V-
+*.opin Vout
+*.ipin Vin-
+*.ipin Vin+
+Q3 net1 Vin+ net2 MMBT2222 area=1
+Q4 Vout Vin- net2 MMBT2222 area=1
+Q5 net3 net3 V- MMBT2222 area=1
+Q6 net2 net3 V- MMBT2222 area=1
+Q1 net1 net1 V+ Q2N2907 area=1
+Q2 Vout net1 V+ Q2N2907 area=1
+R1 V+ net3 10k
+**** begin user architecture code
+
+
+.model MMBT2222 npn(Is = 1e-14 BF = 100 VAF = 100)
+.model Q2N2907 pnp(Is = 1e-14 BF = 100 VAF = 100)
+
+
+**** end user architecture code
+.ends
+
+.end

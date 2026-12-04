@@ -1,0 +1,85 @@
+** sch_path: /foss/designs/Photodiode.sch
+**.subckt Photodiode Vout
+*.opin Vout
+C_j net3 0 75f
+R_sh net3 0 10Meg
+R_s net3 net1 20
+Rf net2 vtia 1k
+Cf net2 vtia 125f
+C_L Vout 0 25f
+C_ac net1 net2 1n
+xTIA net2 vtia cmos
+xbuffer vtia Vout buffer
+I0 net3 net4 DC 25u AC 1
+**** begin user architecture code
+
+
+.lib /foss/pdks/ciel/sky130/versions/1689ac3f2dc763876eaf967227c7dfe831b031ae/sky130A/libs.tech/ngspice/sky130.lib.spice tt
+.temp 27
+.param vdd_val = 1.80
+
+.control
+let points = 5
+let ref_noise = vector(points)
+let run = 1
+let P_DC_mW = vector(points)
+let bw_vec_MHz = vector(points)
+let zt_actual = 0
+let vdd_val = 1.8
+
+foreach Rf_value 1k 2k 3k 4k 5k
+  alter Rf = $Rf_value
+  ac dec 100 1k 100G
+  meas ac zt_val find vdb(vout) at=10Meg
+  let zt_3dB = zt_val - 3
+  meas ac f_cut when vdb(vout)=$&zt_3dB fall=1
+  let const.bw_vec_MHz[run - 1] = f_cut / 1e6
+  meas ac zt_ohms find vm(vout) at=10Meg
+  let const.zt_actual = zt_ohms
+
+  op
+  let const.P_DC_mW[run - 1] = (abs(v.xtia.vdd#branch) + abs(v.xbuffer.vdd#branch)) * vdd_val * 1000
+
+  noise v(vout) I0 dec 100 10Meg 900Meg
+  let const.ref_noise[run - 1] = (onoise_total / const.zt_actual) * 1e6
+
+  let const.run = const.run + 1
+end
+
+setplot const
+print bw_vec_MHz P_DC_mW ref_noise
+.endc
+
+
+
+**** end user architecture code
+**.ends
+
+* expanding   symbol:  cmos.sym # of pins=2
+** sym_path: /foss/designs/cmos.sym
+** sch_path: /foss/designs/cmos.sch
+.subckt cmos Vin Vout
+*.opin Vout
+*.ipin Vin
+XM1 Vout Vin 0 0 sky130_fd_pr__nfet_01v8 L=0.15 W=10 nf=1 ad=2.9 as=2.9 pd=20.58 ps=20.58 nrd=0.029 nrs=0.029 sa=0 sb=0 sd=0
++ mult=1
+XM2 Vout Vin net1 net1 sky130_fd_pr__pfet_01v8 L=0.15 W=10 nf=1 ad=2.9 as=2.9 pd=20.58 ps=20.58 nrd=0.029 nrs=0.029 sa=0 sb=0 sd=0
++ mult=1
+Vdd net1 0 {vdd_val}
+.ends
+
+
+* expanding   symbol:  buffer.sym # of pins=2
+** sym_path: /foss/designs/buffer.sym
+** sch_path: /foss/designs/buffer.sch
+.subckt buffer Vin Vout
+*.opin Vout
+*.ipin Vin
+XM1 Vout Vin 0 0 sky130_fd_pr__nfet_01v8 L=0.15 W=4 nf=1 ad=1.16 as=1.16 pd=8.58 ps=8.58 nrd=0.0725 nrs=0.0725 sa=0 sb=0 sd=0
++ mult=1
+XM2 Vout Vin net1 net1 sky130_fd_pr__pfet_01v8 L=0.15 W=12 nf=1 ad=3.48 as=3.48 pd=24.58 ps=24.58 nrd=0.0241666666666667
++ nrs=0.0241666666666667 sa=0 sb=0 sd=0 mult=1
+Vdd net1 0 {vdd_val}
+.ends
+
+.end
