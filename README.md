@@ -116,35 +116,20 @@ Full reasoning is in [`docs/design_decisions.md`](docs/design_decisions.md). In 
 
 ```text
 silicon-photonic-receiver/
-├── README.md
+├── README.md               # results, how to run, limitations, tool versions
 ├── LICENSE
 ├── .gitignore
-├── CITATION.md
-├── setup.md                   # Environment setup and versions
-├── matlab/
-│   ├── signal/                # prbs7, nrz_ook, photocurrent, export_pwl
-│   ├── theory/                # tia_theory, noise_budget, sensitivity, link_budget
-│   ├── analysis/              # eye_diagram, ber_analysis, corners_table
-│   └── utils/                 # run_ngspice, read_ngspice
-├── xschem/                    # photodiode, tia_ideal, tia_transistor schematics
+├── matlab/                 # prbs7, photocurrent, tia_theory, eye_diagram, ber_analysis, run_ngspice
+├── xschem/                 # photodiode, tia_ideal, tia_transistor schematics
 ├── ngspice/
-│   ├── ideal/                 # .ac, .noise, .tran testbenches
-│   ├── transistor_level/      # SKY130A and PVT corner netlists
-│   └── README.md
-├── photonics/
-│   ├── link.py                # GDSFactory script
-│   └── link.gds               # Layout viewed in KLayout
-├── results/
-│   ├── figures/               # Eye, BER, Bode, PVT, layout captures
-│   └── tables/                # Corner summary, link budget
+│   ├── ideal/              # .ac, .noise, .tran testbenches
+│   └── cmos/               # SKY130A and PVT corner netlists
+├── photonics/              # link.py, link.gds
+├── results/                # figures and tables (eye, BER, Bode, corners, link budget)
 └── docs/
-    ├── report.pdf
-    ├── architecture.png
-    ├── design_decisions.md
-    ├── validation.md
-    ├── limitations.md
-    ├── references.md
-    └── logbook.md
+    ├── report.pdf          # includes design decisions and references
+    ├── validation.md       # theory vs simulation
+    └── logbook.md          # weekly development log
 ```
 
 ## 9. Quick start
