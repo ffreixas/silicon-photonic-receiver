@@ -94,6 +94,7 @@ Coupler, waveguide, and margin values are typical literature figures used as ass
 ## 6. Visual highlights
 
 ### Eye diagram and BER: ideal vs CMOS TIA
+
 ![Eye diagram](results/eye_diagram.png)
 
 ### Illustrative photonic link layout (GDSFactory + KLayout)
@@ -102,8 +103,6 @@ Grating coupler, silicon waveguide (drawn at 200 µm for visual clarity; 0.5 cm 
 ![KLayout layout](results/klayout_layout.png)
 
 ## 7. Key design decisions
-
-Full reasoning is in [`docs/design_decisions.md`](docs/design_decisions.md). In short:
 
 - **Topology:** inverter-based shunt-feedback TIA. It self-biases, needs few devices and has a well-known behaviour to compare against.
 - **Sizing (`10/10 + 12/4`):** chosen from parametric width sweeps (`W = 4–10 µm`); `W_tia = 10 µm` sits at the upper boundary of the exploratory sweep (wider devices untested) as a practical trade-off between bandwidth (`907.2 MHz`), noise (`308.3 nA_rms`), and power (`0.541 mW`).
@@ -116,25 +115,43 @@ Full reasoning is in [`docs/design_decisions.md`](docs/design_decisions.md). In 
 
 ```text
 silicon-photonic-receiver/
-├── README.md               # results, how to run, limitations, tool versions
+├── README.md
 ├── LICENSE
 ├── .gitignore
-├── matlab/                 # prbs7, photocurrent, tia_theory, eye_diagram, ber_analysis, run_ngspice
-├── xschem/                 # photodiode, tia_ideal, tia_transistor schematics
+├── matlab/
+│   ├── data.m                      # PRBS7 NRZ-OOK generator & PWL export
+│   ├── iph_pwl.inc                 # Exported 1.25 Gb/s PWL stimulus (406.4 ns)
+│   ├── eye_diagram.m               # Eye diagram & BER curve plotting
+│   └── ber_analysis.m              # Low-power Q-factor sensitivity interpolation
+├── xschem/
+│   ├── Photodiode.sch              # Top-level receiver schematic
+│   ├── CMOS.sch                    # Self-biased CMOS TIA core (10/10)
+│   ├── Buffer.sch                  # Inverter output buffer (12/4)
+│   └── OP_AMP.sch                  # Behavioural BJT macro-model
 ├── ngspice/
-│   ├── ideal/              # .ac, .noise, .tran testbenches
-│   └── cmos/               # SKY130A and PVT corner netlists
-├── photonics/              # link.py, link.gds
-├── results/                # figures and tables (eye, BER, Bode, corners, link budget)
+│   ├── ideal/
+│   │   ├── tia_ideal_ac_noise.spice
+│   │   └── tia_ideal_tran.spice
+│   └── cmos/
+│       ├── tia_cmos_ac_noise_power.spice
+│       ├── tia_cmos_montecarlo.spice
+│       ├── tia_cmos_rf_sweep.spice
+│       ├── tia_cmos_stability.spice
+│       └── tia_cmos_tran.spice
+├── photonics/
+│   ├── link.py                     # GDSFactory script (40 µm WG + Ge PD)
+│   └── link.gds                    # Layout viewed in KLayout
+├── results/
+│   ├── eye_diagram.png
+│   ├── ber_curve.png
+│   └── klayout_layout.png
 └── docs/
-    ├── architecture.png    # block diagram shown in README
-    ├── validation.md       # analytical equations vs simulation
-    └── logbook.md          # weekly development log
+    ├── architecture.png
+    ├── validation.md
+    └── logbook.md
 ```
 
 ## 9. Quick start
-
-**Requirements** (exact versions in [`setup.md`](setup.md)):
 
 | Tool | Version tested |
 | :--- | :--- |
@@ -145,25 +162,37 @@ silicon-photonic-receiver/
 | **GDSFactory / KLayout** | `gdsfactory 9.51.0` / `KLayout 0.30.12` |
 | **OS / Container** | Ubuntu 24.04.5 LTS (`IIC-OSIC-TOOLS 2026.10`) |
 
-**1. Generate optical stimulus (MATLAB):**
-Run the scripts in `matlab/signal/` to generate the PRBS7 photocurrent file (`iph_pwl.inc`).
+1. **Generate the PRBS7 optical stimulus (MATLAB):**
+   Run `matlab/data.m` to generate `matlab/iph_pwl.inc` (1.25 Gb/s NRZ-OOK, 4 cycles of PRBS7 = 406.4 ns, 32 samples/bit).
 
-**2. Run circuit simulations (Xschem + ngspice):**
-Open `xschem/tia_ideal.sch` or `xschem/tia_transistor.sch`, generate the netlist, and run the `.ac`, `.noise`, and `.tran` simulations in `ngspice`.
+2. **Run SPICE simulations (`ngspice` inside `IIC-OSIC-TOOLS`):**
+   - **Macro-model baseline:**
+     ```bash
+     cd ngspice/ideal
+     ngspice tia_ideal_ac_noise.spice
+     ngspice tia_ideal_tran.spice
+     ```
+   - **CMOS receiver (`10/10` + `12/4`):**
+     ```bash
+     cd ngspice/cmos
+     ngspice tia_cmos_ac_noise_power.spice
+     ngspice tia_cmos_tran.spice
+     ngspice tia_cmos_rf_sweep.spice
+     ngspice tia_cmos_stability.spice
+     ngspice tia_cmos_montecarlo.spice
+     ```
 
-**3. Post-process & plot results (MATLAB):**
-Run the scripts in `matlab/theory/` and `matlab/analysis/` to compute eye diagrams, BER curves, and link budget figures in `results/figures/`.
+3. **Post-process eye diagram & BER sensitivity (MATLAB):**
+   Save the linearised transient output (`vout_10_4.txt`) into `matlab/`, then run `matlab/eye_diagram.m` (plots the noisy eye diagram and BER curves) and `matlab/ber_analysis.m` (interpolates `-24.14 dBm` sensitivity at `BER = 1e-12`).
 
-**4. Regenerate the photonic layout:**
-```bash
-cd photonics
-PDK="" python3 link.py
-klayout link.gds
-```
+4. **Generate and inspect the photonic link layout (GDSFactory + KLayout):**
+   ```bash
+   cd photonics
+   PDK="" python3 link.py && PDK="" klayout -l link.lyp link.gds
+   ```
+
 
 ## 10. Limitations
-
-Detailed analysis in [`docs/limitations.md`](docs/limitations.md):
 
 - **Simulation & Pre-Layout Only:** No silicon fabrication, lab measurements, post-layout parasitic extraction (R/C), or bond-wire/pad models are included.
 - **PVT Fragility:** PVT corners and Monte Carlo ($N = 100$) were evaluated on the initial nominal (`nom`) sizing rather than `10/10 + 12/4`; on `nom`, bandwidth drops to `293.3 MHz` in `ss` (125 °C) and `ff` (-40 °C) exhibits `+19.8 dB` peaking, showing that the uncompensated inverter topology is not PVT-robust.
@@ -178,8 +207,6 @@ Detailed analysis in [`docs/limitations.md`](docs/limitations.md):
 - Port the TIA core to a SiGe BiCMOS process (e.g., the open **IHP SG13G2** PDK) to target 5–10 Gb/s operation, and integrate a Verilog Clock-and-Data Recovery (CDR) back-end.
 
 ## 12. References
-
-See [`docs/references.md`](docs/references.md). Key sources:
 
 1. E. Säckinger, *Analysis and Design of Transimpedance Amplifiers for Optical Receivers*, Wiley (bandwidth and noise equations).
 2. B. Razavi, *Design of Integrated Circuits for Optical Communications*, Wiley (CMOS TIA benchmark and eye/BER methodology).
