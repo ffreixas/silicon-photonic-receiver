@@ -127,8 +127,8 @@ silicon-photonic-receiver/
 ├── photonics/              # link.py, link.gds
 ├── results/                # figures and tables (eye, BER, Bode, corners, link budget)
 └── docs/
-    ├── report.pdf          # includes design decisions and references
-    ├── validation.md       # theory vs simulation
+    ├── architecture.png    # block diagram shown in README
+    ├── validation.md       # analytical equations vs simulation
     └── logbook.md          # weekly development log
 ```
 
