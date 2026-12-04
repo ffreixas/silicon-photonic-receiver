@@ -20,7 +20,7 @@ The TIA sits right after the photodiode, so its noise is added first and matters
 
 ## 2. System overview
 
-![System architecture](docs/architecture.png)
+![System architecture](results/architecture.png)
 
 ```
 NRZ-OOK light (1550 nm)  ->  coupler + waveguide loss  ->  Ge PIN photodiode  ->      TIA      ->     Buffer    ->  eye diagram / BER
