@@ -94,12 +94,12 @@ Coupler, waveguide, and margin values are typical literature figures used as ass
 ## 6. Visual highlights
 
 ### Eye diagram and BER: ideal vs CMOS TIA
-![Eye diagram](results/figures/eye_diagram.png)
+![Eye diagram](results/eye_diagram.png)
 
 ### Illustrative photonic link layout (GDSFactory + KLayout)
 Grating coupler, silicon waveguide (drawn at 200 µm for visual clarity; 0.5 cm assumed in the link budget) and Ge-on-Si photodetector. This layout is an **illustration** of the link, not a verified photonic design: no electromagnetic simulation was done.
 
-![KLayout layout](results/figures/klayout_layout.png)
+![KLayout layout](results/klayout_layout.png)
 
 ## 7. Key design decisions
 
