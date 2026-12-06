@@ -25,7 +25,7 @@ Idc = Idark + R * Pavg;
 Iac = [0, Iph - Idc];
 t_ac = [0, t + 1e-15];
 
-fid = fopen('iph_pwl_def.inc', 'w');
+fid = fopen('iph_pwl.inc', 'w');
 fprintf(fid, 'Idc 0 Iph DC %.6e\n', Idc);
 fprintf(fid, 'Iac 0 Iph PWL(\n');
 fprintf(fid, '+ %.6e %.6e\n', [t_ac; Iac]);
