@@ -24,7 +24,7 @@ print v(vtia)[0] v(vout)[0]
 meas tran vtia_mean avg v(vtia)
 meas tran vout_mean avg v(vout)
 linearize v(vout)
-wrdata vout_10_4.txt v(vout)
+wrdata vout.txt v(vout)
 plot v(vout) xlimit 0 30n
 .endc
 
