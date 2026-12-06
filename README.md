@@ -1,222 +1,190 @@
 # Silicon Photonic Optical Receiver: Ge PIN Photodiode + CMOS TIA (1.25 Gb/s, SKY130A)
 
-End-to-end design and simulation of an integrated optical receiver front-end: from optical power at 1550 nm, through a germanium PIN photodiode and a transimpedance amplifier (TIA), to eye diagrams and bit-error-rate (BER) estimates. Built entirely with an open-source flow (**Xschem**, **ngspice**, **GDSFactory**, **KLayout**) plus **MATLAB** for system-level modelling.
+End-to-end design and simulation of an integrated optical receiver front-end: from optical power at 1550 nm, through a germanium PIN photodiode, a CMOS transimpedance amplifier (TIA) and an output buffer, to eye diagrams and bit-error-rate (BER) estimates. Built with an open-source flow (Xschem, ngspice, GDSFactory, KLayout) plus MATLAB for system-level modelling.
 
-> **Status:** simulation-only project. Nothing was fabricated or measured. Results come from behavioural and transistor-level models; the macro-model is validated against analytical theory, while the CMOS implementation is partially cross-checked against analytical small-signal and operating-point models (see [Validation](#5-validation)).
+**Status: simulation-only project.** Nothing was fabricated or measured. Results come from transistor-level SPICE simulation of the SKY130A design (tt corner, 27 C, VDD = 1.8 V); the optical channel and photodiode parameters are literature assumptions.
 
 ## TL;DR
 
-- **Problem:** recover reliable bits from a very weak optical signal (tens of µW) at Gb/s rates. The photodiode capacitance forces a three-way trade-off between **bandwidth, noise and stability**.
-- **Approach:** build a reference receiver with an ideal amplifier, validate it against theory, then replace the amplifier with a transistor-level CMOS TIA + Buffer and quantify what changes (bandwidth, noise, nonlinear large-signal swing, PVT sensitivity).
-- **Result at 1.25 Gb/s (PRBS7, $P_{avg} = -14.96\text{ dBm}$):** CMOS TIA + Buffer (`10/10 + 12/4`) achieves **907.2 MHz** bandwidth, **201.1 mV** inner eye height (**224.85 mV pp** outer swing), and a sensitivity of **-24.14 dBm** at $\text{BER} = 10^{-12}$ (**+9.18 dB** net link margin).
-
----
+- **Problem:** recover reliable bits from a very weak optical signal (tens of uW) at Gb/s rates. The photodiode capacitance forces a three-way trade-off between bandwidth, noise and stability.
+- **Approach:** a self-biased inverter TIA with shunt feedback plus an inverter buffer in SKY130A, simulated from photocurrent to eye diagram and BER.
+- **Result at 1.25 Gb/s** (PRBS7, Pavg = -14.96 dBm, ER = 8 dB): 907.3 MHz bandwidth, 3.28 kohm transimpedance, 131.4 mVpp output swing, 120.5 mV inner eye (+/-3 sigma), noise-limited sensitivity **-24.28 dBm at BER = 1e-12** and **+9.32 dB** net margin, with 0.541 mW DC power and a 97.4 deg loop phase margin.
 
 ## 1. Why this project
 
 Fibre links and data centres carry information as light pulses. The receiver must turn a few tens of microwatts of optical power into a clean digital signal. Every dB of receiver sensitivity gained means less transmitter power, or a longer or cheaper link.
 
-The TIA sits right after the photodiode, so its noise is added first and matters most. In silicon photonics the Ge detector and the electronics can share one chip, which is why this front-end is a relevant design problem. This repository does **not** claim a new result: it is a worked, validated design of a known circuit, documented with its trade-offs and limitations.
+The TIA sits right after the photodiode, so its noise is added first and matters most. In silicon photonics the Ge detector and the electronics can share one chip. This repository does not claim a new result: it is a worked design of a known circuit, documented with its trade-offs and limitations.
 
 ## 2. System overview
 
-![System architecture](docs/architecture.png)
-
 ```
-NRZ-OOK light (1550 nm)  ->  coupler + waveguide loss  ->  Ge PIN photodiode  ->      TIA      ->     Buffer    ->  eye diagram / BER
-        MATLAB                        MATLAB                Xschem / ngspice     Xschem/ngspice   Xschem/ngspice          MATLAB
+NRZ-OOK light (1550 nm) -> coupler + waveguide loss -> Ge PIN photodiode -> TIA -> Buffer -> eye diagram / BER
+        MATLAB                    MATLAB                Xschem/ngspice    Xschem/ngspice  Xschem/ngspice   MATLAB
 ```
 
-| Stage | Model, Justification & Assumptions | Tool |
-| :--- | :--- | :--- |
-| **Optical Source** | **1.25 Gb/s PRBS7, NRZ-OOK** ($T_b = 800\text{ ps}$, $T_s = 25\text{ ps}$, 32 samples/bit, 4 cycles = $406.4\text{ ns}$). PRBS7 (127 bits) exposes worst-case 7-bit run-length ISI patterns. Parameterized by $P_{avg}$ and finite Extinction Ratio ($ER$). | MATLAB |
-| **Photonic Channel** | Passive attenuation in dB: fibre-to-chip coupling loss and silicon waveguide propagation loss *(literature assumptions, not EM-simulated)*. | MATLAB |
-| **Photodiode & AC Coupling** | $I_{ph} = R \cdot P_{opt} + I_{dark}$, with **Responsivity $R = 0.8\text{ A/W}$** (justified by Ge-on-Si $\eta_q \approx 64\%$ at $\lambda = 1550\text{ nm}$, where ideal $R = 1.25\text{ A/W}$), **$C_j = 75\text{ fF}$**, **$R_s = 20\ \Omega$**, **$R_{sh} = 10\text{ M}\Omega$** *(typical small-area Ge PIN literature assumptions)*. Includes a **$C_{ac} = 1\text{ nF}$** series capacitor in the CMOS version to block DC photocurrent. | Xschem + ngspice |
-| **Receiver Front-End** | **Level 1:** Behavioural differential amplifier (`tia_ideal`). **Level 2:** Full-CMOS self-biased inverter TIA (`tia_cmos`) + CMOS output buffer (`buffer_cmos`) in **SKY130A**. | Xschem + ngspice |
-| **Signal Integrity** | Transient linearization (`25 ps` grid), bandwidth-matched Gaussian noise filtering (`butter`), eye height/width/jitter extraction, and $Q$-factor BER estimation ($Q = 7.0345$ at $\text{BER} = 10^{-12}$). | MATLAB |
+| Stage | Model, justification and assumptions | Tool |
+|---|---|---|
+| Optical source | 1.25 Gb/s PRBS7, NRZ-OOK (Tb = 800 ps, 32 samples/bit in the stimulus, 4 cycles = 406.4 ns). PRBS7 (127 bits) exposes worst-case 7-bit run-length ISI patterns. Extinction ratio ER = 8 dB. | MATLAB |
+| Photonic channel | Passive attenuation in dB: fibre-to-chip coupling loss and silicon waveguide loss (literature assumptions, not EM-simulated). | MATLAB |
+| Photodiode and AC coupling | Iph = R*Popt + Idark, R = 0.8 A/W (Ge-on-Si, ideal 1.25 A/W at 1550 nm), Idark = 5 nA, Cj = 75 fF, Rs = 20 ohm, Rsh = 10 Mohm (typical small-area Ge PIN literature values). A 1 nF series Cac blocks the DC photocurrent. | Xschem + ngspice |
+| Receiver front-end | Self-biased CMOS inverter TIA (`tia_cmos`) + CMOS inverter output buffer (`buffer_cmos`) in SKY130A. | Xschem + ngspice |
+| Signal integrity | Transient resampled to 20 ps (40 samples/bit), bandwidth-matched Gaussian noise, eye height/swing at the best sampling phase, Q-factor BER (Q = 7.0345 at BER = 1e-12). | MATLAB |
 
-**MATLAB-ngspice co-simulation:** MATLAB generates the photocurrent and writes it as a piecewise-linear source (`iph_pwl.inc`). ngspice simulates the circuit and exports the output voltage. MATLAB reads it back for eye and BER analysis. 
+MATLAB-ngspice co-simulation: MATLAB generates the photocurrent and writes it as a piecewise-linear source (`iph_pwl.inc`, node `Iph`). ngspice simulates the circuit and exports the output voltage (`vout_definitivo.txt`). MATLAB reads it back for eye and BER analysis.
 
-## 3. Design methodology: two abstraction levels
+The stimulus source must carry the **mean photocurrent as its DC value** (first line `I_ph 0 Iph DC 25.54u PWL(`), otherwise the `.op` biases the AC-coupled node at the first sample and the TIA sees a shifted signal (this was found and fixed during the project; with the fix the mean output sits at its idle point).
 
-**Level 1: behavioural macro-model TIA (`tia_ideal`)**
-A finite-gain BJT differential amplifier macro-model ($A_0 \approx 4.6$, DC-only `.model` parameters without internal junction capacitances) configured with shunt feedback ($R_f = 1\text{ k}\Omega \parallel C_f$) and equivalent photodiode parasitics ($C_j = 75\text{ fF}$ assumed, $R_s = 20\ \Omega$, $R_{sh} = 10\text{ M}\Omega$, $I_{dark} = 0$).
-*Purpose:* isolate analytical feedback equations from MOSFET parasitics. Two compensation points were evaluated: $C_f = 31.75\text{ fF}$ (Butterworth criterion for $C_j = 75\text{ fF}$ alone) and $C_f = 88.96\text{ fF}$ (calibrated by adding explicit lumped capacitors $C_{in,ext} = 35\text{ fF}$ for a total $C_{in} = 110\text{ fF}$ and load $C_L = 700\text{ fF}$ to establish a ~1.2 GHz baseline).
+## 3. Circuit
 
-**Level 2: transistor-level CMOS TIA + Buffer (`tia_cmos` + `buffer_cmos`)**
-Implemented in **SkyWater SKY130A** (130 nm CMOS, $V_{DD} = 1.8\text{ V}$): a self-biased CMOS inverter (`nfet_01v8` / `pfet_01v8`) with shunt feedback ($R_f = 1\text{ k}\Omega \parallel C_f$), AC-coupled at the input ($C_{ac} = 1\text{ nF}$), and followed by a CMOS inverter output buffer (`buffer_cmos`, sized with `W_p = 3·W_n`) driving $C_L = 25\text{ fF}$.
+SkyWater SKY130A (130 nm CMOS, VDD = 1.8 V). The TIA is a self-biased inverter (nfet_01v8 / pfet_01v8, Wn = Wp = 10 um, L = 0.15 um) with shunt feedback Rf = 1 kohm || Cf = 125 fF, AC-coupled at the input through Cac = 1 nF. It is followed by a CMOS inverter output buffer (Wp = 12 um, Wn = 4 um) driving CL = 25 fF. Each subcircuit contains its own VDD source. A symmetric 4/4 buffer (Wp = Wn = 4 um) was also evaluated to check DC threshold alignment.
 
 ## 4. Key results
 
-> Two CMOS sizing points are reported using **$R_f = 1\text{ k}\Omega \parallel C_f = 125\text{ fF}$**: the **initial nominal sizing** (`nom`, used for PVT corners and Monte Carlo) and the **selected sizing** (`10/10 + 12/4`: TIA `W_p = W_n = 10 µm`, Buffer `W_p = 12 µm`, `W_n = 4 µm`, used for final eye and low-power BER extraction). An auxiliary symmetric `4/4` buffer (`W_p = W_n = 4 µm`) was also evaluated to verify DC threshold alignment.
+All values: 10/10 + 12/4, tt corner, 27 C, VDD = 1.8 V, Pavg = -14.96 dBm unless stated.
 
-| Parameter | Macro-Model TIA (`tia_ideal`) | CMOS TIA + Buffer (`tia_cmos`, SKY130A) | Justification & Notes |
-| :--- | :---: | :---: | :--- |
-| **Technology & Sizing** | BJT macro-model ($A_0 \approx 4.6$) | SKY130A (`L=0.15µm`; `10/10 + 12/4`) | $V_{DD} = 1.8\text{ V}$; `1:1` TIA self-biases at $0.798\text{ V}$; `10 µm` sits at the upper boundary of the exploratory `W = 4–10 µm` sweep (wider sizes untested) |
-| **Feedback Network ($R_f \parallel C_f$)** | $1\text{ k}\Omega \parallel 88.96\text{ fF}$ *(31.75 fF uncalibrated)* | **$R_f = 1\text{ k}\Omega \parallel C_f = 125\text{ fF}$** | Total $Z_T$ includes voltage gain of `buffer_cmos` ($\approx 10\times$ nom, $\approx 3.3\times$ in `10/10 + 12/4` at idle `.op`) |
-| **Output Swing / Eye Height** | **31.46 mV<sub>pp</sub>** | **201.1 mV** inner eye *(207.7 mV mean; 224.85 mV<sub>pp</sub> outer)* | At $P_{avg} = -14.96\text{ dBm}$, eye spans `1.404–1.628 V` (`1.529 V` avg): the `12/4` (`3:1`) buffer has a higher switching threshold (`~0.89 V`) than the `1:1` TIA output (`0.798 V`), biasing idle output near `1.628 V` (`3.28 kΩ` small-signal) while large-signal rectification shifts the mean output down by -100 mV (1.529 V avg). At low power (`-24 dBm`), swing scales linearly (`16.07 mV` inner eye) with `3.28 kΩ`. Using a symmetric `4/4` buffer centers DC at `0.939 V` (`329.3 mV pp`) but drops BW to `441.2 MHz` |
-| **Mid-Band Transimpedance ($Z_T$)** | **823 Ω (`58.31 dBΩ`)** | **3.28 kΩ (`70.32 dBΩ`)** (`10/10 + 12/4`) · **9.81 kΩ (`79.84 dBΩ`)** (nom) | Calculated from `.ac` small-signal gain ($10^{\text{dB}\Omega/20}$) at idle DC bias point |
-| **-3 dB Bandwidth** | **1.197 GHz** *(4.34 GHz @ C<sub>f</sub> = 31.75 fF)* | **907.2 MHz** (`10/10 + 12/4`) · **881.6 MHz** (nom) | Exceeds target ≥ 0.7 × 1.25 Gb/s = 875 MHz |
-| **Input-Referred Noise** | **230.5 nA<sub>rms</sub>** (5.72 pA/√Hz floor) | **308.3 nA<sub>rms</sub>** (`10/10 + 12/4`) · **287.3 nA<sub>rms</sub>** (nom) | Integrated over `1 kHz–1.33 GHz` (Ideal) vs `10–900 MHz` (CMOS, AC-coupled); *note: wider ideal integration band makes the 1.29 dB noise difference a lower bound* |
-| **Sensitivity @ BER 10⁻¹²** | **-25.57 dBm** | **-24.14 dBm** *(interpolated from low-power runs)* | Obtained via linear dBm interpolation/extrapolation ($Q = 7.0345$) between direct SPICE runs at `-24.0 dBm` ($Q = 7.48$, `16.07 mV` inner eye) and `-22.0 dBm` ($Q = 13.64$, `26.75 mV` inner eye): **1.43 dB total penalty** vs `-25.57 dBm` ideal ($\ge 1.29\text{ dB}$ from higher CMOS noise, operating near the noise-limited floor `-24.28 dBm` with near-zero low-level ISI) |
-| **DC Power Consumption** | n/a | **0.541 mW** (`10/10 + 12/4`) · **0.335 mW** (nom) | Exact `10/10 + 12/4` split: TIA $360.3\ \mu\text{W}$ + Buffer $180.3\ \mu\text{W}$ |
-| **PVT Worst-Case Corners** *(on `nom`)* | n/a | **Slow (`ss`, 125°C): 293.3 MHz** | **Not PVT-robust:** `ss` fails 1.25 Gb/s BW; `ff` (-40°C) shows $+19.8\text{ dB}$ peaking |
-| **Monte Carlo ($N = 100$)** *(on `nom`)* | n/a | **889.6 ± 75.1 MHz** | Gain: $79.74 \pm 0.84\text{ dB}\Omega$ ($\pm 3\sigma$ BW: $664 - 1115\text{ MHz}$) |
+| Category | Parameter | Value | Notes |
+|---|---|---|---|
+| Operating point | Photodiode DC current | 25.54 uA | Includes Idark = 5 nA |
+| | DC voltage at photodiode node | 255.37 V | Numerical artefact: Rsh is the only DC path and the capacitors are open at DC; blocked by Cac, no device sees it |
+| | TIA output (vtia) | 0.798 V | Self-bias of the 10/10 inverter |
+| | Buffer output (vout) | 1.628 V | Idle point of the 12/4 inverter |
+| Power | TIA / buffer / total | 0.360 / 0.180 / 0.541 mW | IDD = 200.16 uA and 100.15 uA |
+| Frequency response (.ac) | ZT at 10 MHz | 70.32 dBohm (3.28 kohm) | Mid-band; ZT/Rf = 3.3 |
+| | Peak gain | 70.32 dBohm | No peaking (0.00 dB) |
+| | -3 dB bandwidth | 907.34 MHz | Target >= 0.7 x 1.25 Gb/s = 875 MHz |
+| Stability (Tian, dual injection) | Loop gain at DC | 22.1 dB | |
+| | Unity-gain frequency | 3.52 GHz | Phase at crossover -82.57 deg |
+| | Phase margin | 97.43 deg | No peaking in ZT |
+| Noise (10-900 MHz) | Output-integrated noise | 1.012 mVrms | |
+| | Input-referred noise | 308.35 nArms | Referred with ZT(10 MHz) = 3.282 kohm |
+| Transient and eye (1.25 Gb/s) | Mean TIA voltage | 0.798 V | At its `.op` point, no DC shift |
+| | Mean output voltage | 1.614 V | Output spans 1.542-1.675 V (idle 1.628 V) |
+| | Output swing | 131.39 mVpp | Best sample 6/40 (20 ps grid) |
+| | Inner eye height (+/-3 sigma) | 120.50 mV | Gaussian noise filtered at 907.34 MHz |
+| Sensitivity and BER | Q at nominal power | 60.15 (BER ~ 0) | Error-free at -14.96 dBm |
+| | Sensitivity at BER 1e-12 | **-24.28 dBm** | Noise-limited, Q linear in optical power (Q = 7.0345), ideal levels, no ISI penalty |
+| | Net link margin over sensitivity | **+9.32 dB** | In addition to the 3 dB engineering margin below |
+| Monte Carlo (100 runs, tt_mm) | ZT | 70.59 +/- 2.94 dBohm | mean +/- sigma |
+| | -3 dB bandwidth | 888.04 +/- 97.48 MHz | +/-3 sigma range 595.6-1180.5 MHz |
+
+The measured swing (131.4 mVpp) is within about 8% of the linear estimate (2*Iavg*(ER-1)/(ER+1) x ZT = 37.1 uA x 3.28 kohm = 122 mV), so the residual nonlinearity is mild once the stimulus DC is correct.
+
+### Rf sweep (Rf*Cf = 125 ps constant)
+
+| Rf (kohm) | Cf (fF) | ZT (dBohm) | ZT (kohm) | BW (MHz) | Input noise (nArms) | DC power (mW) | BW >= 875 MHz |
+|---|---|---|---|---|---|---|---|
+| 1.0 | 125.00 | 70.32 | 3.28 | 907.34 | 308.35 | 0.541 | Yes (selected) |
+| 2.0 | 62.50 | 77.99 | 7.94 | 829.82 | 145.09 | 0.541 | No |
+| 3.0 | 41.67 | 82.00 | 12.59 | 801.00 | 101.72 | 0.541 | No |
+| 4.0 | 31.25 | 84.73 | 17.24 | 776.78 | 81.29 | 0.541 | No |
+| 5.0 | 25.00 | 86.81 | 21.90 | 753.96 | 69.22 | 0.541 | No |
+
+The output noise (input noise x ZT) only grows from 1.01 to 1.52 mV across the sweep, so the input-referred noise falls almost as 1/Rf: the noise is dominated by the amplifier and buffer, not by Rf. Taking the noise-limited sensitivity as proportional to the input noise, Rf = 2 kohm would improve it by about 3.3 dB and Rf = 5 kohm by about 6.5 dB, at the cost of bandwidth below the 875 MHz rule of thumb. That estimate ignores ISI, so it has to be confirmed with the transient eye before changing the selected design.
 
 ### Photonic link budget
 
-The detector power is the chosen operating point (-14.96 dBm); the transmitter power is derived from it by adding the channel losses.
+| Link item | Value | Type / justification |
+|---|---|---|
+| Average power at detector (Pavg) | 31.93 uW (-14.96 dBm) | Derived: Pavg = Iavg / R, Iavg = 25.54 uA, R = 0.8 A/W |
+| Fibre-to-chip coupling loss | 2.00 dB | Assumption (grating coupler, typical 1-3 dB) |
+| Waveguide propagation loss | 1.00 dB | Assumption: 2.0 dB/cm x 0.5 cm |
+| Engineering margin | 3.00 dB | Assumption (process, temperature, ageing). Added to the transmitter power. |
+| Required transmitter power | 127.1 uW (-8.96 dBm) | Pavg + 3 dB (channel) + 3 dB (margin) |
+| Sensitivity at BER 1e-12 | -24.28 dBm | Noise-limited |
+| Net power margin over sensitivity | **+9.32 dB** | Pavg minus sensitivity, in addition to the engineering margin |
 
-| Link Item | Value | Type / Justification |
-| :--- | :---: | :--- |
-| **Average Power at Detector ($P_{avg}$)** | **31.93 µW (-14.96 dBm)** | **Simulated / Derived:** $P_{avg} = I_{avg} / R$, with $I_{avg} = 25.54\ \mu\text{A}$ and $R = 0.8\text{ A/W}$ |
-| **Fibre-to-Chip Coupling Loss** | **2.00 dB** | **Assumption:** Mid-range value for a silicon grating coupler (typical: $1 - 3\text{ dB}$) |
-| **Waveguide Propagation Loss** | **1.00 dB** | **Assumption:** $2.0\text{ dB/cm}$ (typical: $1 - 3\text{ dB/cm}$) over an assumed $0.5\text{ cm}$ routing length |
-| **System Link Margin** | **3.00 dB** | **Assumption:** Standard engineering allowance for process, temperature, and ageing |
-| **Required Transmitter Power ($P_{TX}$)** | **127.1 µW (-8.96 dBm)** | **Calculated:** $P_{avg}\text{ [dBm]} + 6.0\text{ dB}$ total channel loss |
-| **CMOS Sensitivity @ BER 10⁻¹²** | **-24.14 dBm** | **Simulated + Interpolated:** Linear dBm interpolation ($Q = 7.0345$) from direct `-24 dBm` / `-22 dBm` SPICE runs |
-| **Net Power Margin over Sensitivity** | **+9.18 dB** *(+10.61 dB ideal)* | **Calculated:** $P_{avg}$ (`-14.96 dBm`) minus CMOS sensitivity (`-24.14 dBm`) — **link closes with margin** |
-
-Coupler, waveguide, and margin values are typical literature figures used as assumptions, not extracted or measured. The last two rows confirm that the link closes with **+9.18 dB** of net power margin.
+Coupler, waveguide and margin values are typical literature figures used as assumptions.
 
 ## 5. Validation
 
-| Verification Check | Expected (Theory) | Obtained (Simulation) | Notes & Physical Explanation |
-| :--- | :---: | :---: | :--- |
-| **PRBS7 Bit Balance** | $I_{avg} = R \cdot P_{avg} = 25.54\ \mu\text{A}$ | **25.54 µA** | Verifies PRBS7 sequence balance (64 ones / 63 zeros, <0.8% offset) |
-| **Mid-Band Transimpedance (Macro-Model)** | $R_f = 1000\ \Omega$ (`60.0 dBΩ`) | **823 Ω (`58.31 dBΩ`)** | $1.67\text{ dB}$ drop matches $Z_T = R_f / (1 + 1/A_0)$ for $A_0 \approx 4.6$ |
-| **-3 dB Bandwidth (Macro-Model)** | **5.01 GHz** (@ *C*<sub>f</sub> = 31.75 fF) | **4.34 GHz** *(1.197 GHz @ C<sub>f</sub> = 88.96 fF)* | 13% deviation due to photodiode *R*<sub>s</sub> = 20 Ω & finite amplifier output resistance |
-| **CMOS Inverter Thresholds & Unit Gain** | $V_{DD}/2 \approx 0.90\text{ V}$ (`1:3` ratio) | **$V_{bias} = 0.891\text{ V}$, $A_0 \approx 11.05$** | Unit `1:3` inverter (`W_n=1µm, W_p=3µm`: $g_m = 504.5\ \mu\text{S}$, $C_{in} = 7.56\text{ fF}$); `1:1` TIA (`10/10`) self-biases at `0.798 V` |
-| **CMOS Bandwidth Target ($\ge 0.7 \cdot R_b$)** | $\ge 875\text{ MHz}$ | **907.2 MHz** (`10/10 + 12/4`) | Meets 1.25 Gb/s target; compared against the $1.197\text{ GHz}$ macro-model reference baseline |
-| **Input-Referred Noise (Macro-Model)** | $194.8\text{ nA}_{\text{rms}}$ | **230.5 nA<sub>rms</sub>** | BJT base/collector shot noise exceeds simplified $e_n = 2\text{ nV}/\sqrt{\text{Hz}}$ model |
-| **BER Sensitivity & Noise-Limit Consistency** | `-26.30 dBm` (ideal) / `-24.28 dBm` (CMOS noise limit) | **`-25.57 dBm` (ideal) / `-24.14 dBm` (CMOS)** | <0.75 dB ideal error; CMOS `-24.14 dBm` is consistent with the `-24.28 dBm` noise-limited floor and ~`0.14 dB` vertical eye closure |
+| Check | Expected | Obtained | Notes |
+|---|---|---|---|
+| PRBS7 bit balance | Iavg = R x Pavg = 25.54 uA | 25.54 uA | 64 ones / 63 zeros, <0.8% offset |
+| CMOS inverter thresholds | VDD/2 ~ 0.90 V (1:3) | Vbias = 0.891 V, A0 ~ 11.05 | Unit 1:3 inverter (Wn = 1 um, Wp = 3 um: gm = 504.5 uS, Cin = 7.56 fF); 1:1 TIA (10/10) self-biases at 0.798 V |
+| DC bias after fix | Mean output ~ idle point | vtia 0.7975 V vs 0.7977 V; vout 1.614 V vs 1.628 V | Mean shift only -15 mV |
+| Output noise vs input noise | 1.012 mV / 3.282 kohm | 308.35 nA | Consistent |
+| Swing vs linear estimate | ~122 mV | 131.4 mV | +8%, mild buffer-gain variation |
+| Q at nominal power | ki*P/in_rms = 60.1 | 60.15 | ki = R(ER-1)/(ER+1) |
+| Bandwidth target | >= 875 MHz | 907.34 MHz | Met in tt; see Monte Carlo below |
+
+Analytical cross-checks of bandwidth and noise (Sackinger-style equations with Rf, Cj, gm and Cin) are still pending and would be the independent validation of the SPICE results.
 
 ## 6. Visual highlights
 
-### Eye diagram and BER: ideal vs CMOS TIA
-
-![Eye diagram](results/eye_diagram.png)
-
-### Illustrative photonic link layout (GDSFactory + KLayout)
-Grating coupler, silicon waveguide (drawn at 200 µm for visual clarity; 0.5 cm assumed in the link budget) and Ge-on-Si photodetector. This layout is an **illustration** of the link, not a verified photonic design: no electromagnetic simulation was done.
-
-![KLayout layout](results/klayout_layout.png)
+Eye diagram and BER curve (`results/eye_diagram.png`, `results/ber_curve.png`) and the illustrative GDSFactory/KLayout photonic layout (`results/klayout_layout.png`; not a verified photonic design: waveguide drawn at 200 um for clarity vs 0.5 cm assumed in the budget; no EM simulation).
 
 ## 7. Key design decisions
 
-- **Topology:** inverter-based shunt-feedback TIA. It self-biases, needs few devices and has a well-known behaviour to compare against.
-- **Sizing (`10/10 + 12/4`):** chosen from parametric width sweeps (`W = 4–10 µm`); `W_tia = 10 µm` sits at the upper boundary of the exploratory sweep (wider devices untested) as a practical trade-off between bandwidth (`907.2 MHz`), noise (`308.3 nA_rms`), and power (`0.541 mW`).
-- **$R_f$ and $C_f$:** $R_f$ trades noise against bandwidth; $C_f$ is set for a well-damped response and checked with phase margin.
-- **Output buffer (`buffer_cmos`, `12/4`):** isolates the TIA feedback node from $C_L = 25\text{ fF}$ and provides $\approx 3.3\times$ small-signal voltage gain. The asymmetric `12/4` ratio was retained despite its `93 mV` DC threshold mismatch because widening the PMOS (`12 µm`) lowers output resistance to keep overall bandwidth above `900 MHz` (`907.2 MHz`), whereas a symmetric `4/4` buffer centers DC at `0.939 V` but drops bandwidth to `441.2 MHz`.
-- **AC coupling (`1 nF`):** blocks the DC average photocurrent ($25.54\ \mu\text{A}$) at the TIA input so the self-biased TIA inverter stays centered near $0.8\text{ V}$ regardless of optical input power (note: `buffer_cmos` is DC-coupled to the TIA output).
-- **SKY130A instead of a SiGe process:** SKY130A is open, well documented and runs in ngspice. It has no photonic devices and no HBTs, so its speed limits this design.
+- **Topology:** inverter-based shunt-feedback TIA. It self-biases, needs few devices and has well-known behaviour.
+- **Sizing (10/10 + 12/4):** chosen from width sweeps (W = 4-10 um); W_tia = 10 um is at the sweep boundary (wider devices untested). Trade-off between bandwidth (907 MHz), noise (308 nArms) and power (0.541 mW).
+- **Rf = 1 kohm, Cf = 125 fF:** the only point of the Rf sweep that meets the 875 MHz bandwidth rule; phase margin 97.4 deg (Tian). Larger Rf lowers input noise strongly (see sweep) and is the main candidate for future optimisation.
+- **Output buffer (Wp = 12 um, Wn = 4 um):** isolates the TIA feedback node from CL and gives ~3.3x idle gain. The asymmetric buffer has a ~93 mV threshold mismatch with the 1:1 TIA but keeps BW above 900 MHz, while a symmetric 4/4 buffer centres DC at 0.939 V (329.3 mVpp) but drops BW to 441.2 MHz.
+- **AC coupling (1 nF):** blocks the average photocurrent so the self-biased TIA stays at 0.798 V.
+- **SKY130A:** open, documented and runs in ngspice; no photonic devices or HBTs, so its speed limits the design.
 
-## 8. Repository structure
+## 8. Limitations
 
-```text
+- **Simulation and pre-layout only:** no fabrication, measurement, parasitic extraction or pad/bond-wire models.
+- **Mismatch sensitivity:** with Monte Carlo mismatch (tt_mm), bandwidth is 888 +/- 97 MHz. If the distribution is Gaussian, roughly 45% of samples fall below the 875 MHz target (595.6 MHz at -3 sigma), so the design has no bandwidth margin against mismatch.
+- **PVT corners:** ss/ff corners (previously run on an earlier sizing: ss/125 C gave 293 MHz and ff/-40 C showed ~20 dB peaking) have **not yet been re-run** on 10/10 + 12/4 and are not reported here.
+- **TIA-to-buffer DC offset (~93 mV):** the 1:1 TIA (0.798 V) and the 1:3 buffer (~0.891 V threshold) are mismatched, which causes the +8% swing deviation. Noise is injected post-transient in MATLAB instead of being propagated through the nonlinear devices.
+- **Sensitivity definition:** -24.28 dBm is noise-limited and uses ideal levels; the ISI penalty is not included (the eye is almost fully open at -14.96 dBm, but it was not measured near sensitivity in this final run).
+- **Unphysical DC node:** the photodiode node sits at 255 V in the `.op` because only Rsh provides a DC path; a realistic bias path is not modelled.
+- **Noise and photodiode assumptions:** shot and thermal noise are modelled (no RIN, no 1/f); Cj = 75 fF, Idark = 5 nA and passive optical losses are literature assumptions.
+- **Process and sweep boundaries:** verified at 1.25 Gb/s; 2.5 Gb/s is limited by the input pole (Cj + gate capacitances) and by W_tia <= 10 um.
+
+## 9. Future work
+
+- Re-run ss/ff corners on the final sizing and add a script to the repository.
+- Evaluate Rf = 2-3 kohm in the transient (ISI and eye closure) to check whether the predicted 3-5 dB sensitivity gain survives the lower bandwidth.
+- Add an analytical bandwidth/noise cross-check of the CMOS TIA.
+- Evaluate wider symmetric 1:1 buffers (8/8, 10/10) or AC-coupled self-biasing between TIA and buffer to align thresholds at ~0.8 V.
+- Add post-layout extraction in Magic/KLayout.
+- Port the TIA core to a SiGe BiCMOS process (open IHP SG13G2 PDK) for 5-10 Gb/s and add a CDR back-end.
+
+## 10. Repository structure
+
+```
 silicon-photonic-receiver/
 ├── README.md
 ├── LICENSE
-├── .gitignore
-├── matlab/
-│   ├── data.m                      # PRBS7 NRZ-OOK generator & PWL export
-│   ├── iph_pwl.inc                 # Exported 1.25 Gb/s PWL stimulus (406.4 ns)
-│   ├── eye_diagram.m               # Eye diagram & BER curve plotting
-│   └── ber_analysis.m              # Low-power Q-factor sensitivity interpolation
-├── xschem/
-│   ├── Photodiode.sch              # Top-level receiver schematic
-│   ├── CMOS.sch                    # Self-biased CMOS TIA core (10/10)
-│   ├── Buffer.sch                  # Inverter output buffer (12/4)
-│   └── OP_AMP.sch                  # Behavioural BJT macro-model
-├── ngspice/
-│   ├── ideal/
-│   │   ├── tia_ideal_ac_noise.spice
-│   │   └── tia_ideal_tran.spice
-│   └── cmos/
-│       ├── tia_cmos_ac_noise_power.spice
-│       ├── tia_cmos_montecarlo.spice
-│       ├── tia_cmos_rf_sweep.spice
-│       ├── tia_cmos_stability.spice
-│       └── tia_cmos_tran.spice
-├── photonics/
-│   ├── link.py                     # GDSFactory script (40 µm WG + Ge PD)
-│   └── link.gds                    # Layout viewed in KLayout
-├── results/
-│   ├── eye_diagram.png
-│   ├── ber_curve.png
-│   └── klayout_layout.png
-└── docs/
-    ├── architecture.png
-    ├── validation.md
-    └── logbook.md
+├── matlab/        data.m, iph_pwl.inc, eye_diagram.m  (eye + sensitivity + BER curve)
+├── xschem/        Photodiode.sch, CMOS.sch, Buffer.sch
+├── ngspice/       tia_cmos_ac_noise_power.spice, tia_cmos_montecarlo.spice,
+│                  tia_cmos_rf_sweep.spice, tia_cmos_stability.spice, tia_cmos_tran.spice
+├── photonics/     link.py, link.gds, code_gds.txt
+├── results/       eye_diagram.png, ber_curve.png, klayout_layout.png, final_signal.png
+└── docs/          architecture.png, validation.md, logbook.md
 ```
 
-## 9. Quick start
+## 11. Quick start
 
 | Tool | Version tested |
-| :--- | :--- |
-| **MATLAB** | `R2026b Update 2` (`26.2.0.3468271`) |
-| **ngspice** | `ngspice-47` |
-| **Xschem** | `XSCHEM V3.4.8RC` |
-| **SKY130A PDK** | `sky130A` (`open_pdks 1.0.608`, commit `1689ac3f2d`) |
-| **GDSFactory / KLayout** | `gdsfactory 9.51.0` / `KLayout 0.30.12` |
-| **OS / Container** | Ubuntu 24.04.5 LTS (`IIC-OSIC-TOOLS 2026.10`) |
+|---|---|
+| MATLAB | R2026b Update 2 (26.2.0.3468271) |
+| ngspice | ngspice-47 |
+| Xschem | XSCHEM V3.4.8RC |
+| SKY130A PDK | sky130A (open_pdks 1.0.608, commit 1689ac3f2d) |
+| GDSFactory / KLayout | gdsfactory 9.51.0 / KLayout 0.30.12 |
+| OS / container | Ubuntu 24.04.5 LTS (IIC-OSIC-TOOLS 2026.10) |
 
-1. **Generate the PRBS7 optical stimulus (MATLAB):**
-   Run `matlab/data.m` to generate `matlab/iph_pwl.inc` (1.25 Gb/s NRZ-OOK, 4 cycles of PRBS7 = 406.4 ns, 32 samples/bit).
-
-2. **Run SPICE simulations (`ngspice` inside `IIC-OSIC-TOOLS`):**
-   - **Macro-model baseline:**
-     ```bash
-     cd ngspice/ideal
-     ngspice tia_ideal_ac_noise.spice
-     ngspice tia_ideal_tran.spice
-     ```
-   - **CMOS receiver (`10/10` + `12/4`):**
-     ```bash
-     cd ngspice/cmos
-     ngspice tia_cmos_ac_noise_power.spice
-     ngspice tia_cmos_tran.spice
-     ngspice tia_cmos_rf_sweep.spice
-     ngspice tia_cmos_stability.spice
-     ngspice tia_cmos_montecarlo.spice
-     ```
-
-3. **Post-process eye diagram & BER sensitivity (MATLAB):**
-   Save the linearised transient output (`vout_10_4.txt`) into `matlab/`, then run `matlab/eye_diagram.m` (plots the noisy eye diagram and BER curves) and `matlab/ber_analysis.m` (interpolates `-24.14 dBm` sensitivity at `BER = 1e-12`).
-
-4. **Generate and inspect the photonic link layout (GDSFactory + KLayout):**
-   ```bash
-   cd photonics
-   PDK="" python3 link.py && PDK="" klayout -l link.lyp link.gds
-   ```
-
-
-## 10. Limitations
-
-- **Simulation & Pre-Layout Only:** No silicon fabrication, lab measurements, post-layout parasitic extraction (R/C), or bond-wire/pad models are included.
-- **PVT Fragility:** PVT corners and Monte Carlo ($N = 100$) were evaluated on the initial nominal (`nom`) sizing rather than `10/10 + 12/4`; on `nom`, bandwidth drops to `293.3 MHz` in `ss` (125 °C) and `ff` (-40 °C) exhibits `+19.8 dB` peaking, showing that the uncompensated inverter topology is not PVT-robust.
-- **TIA-to-Buffer DC Offset (`~93 mV`) & Post-Transient Noise:** The `1:1` TIA (`0.798 V`) and `1:3` buffer (`~0.891 V` threshold) have a `93 mV` DC mismatch that shifts idle output to `1.628 V` and introduces large-signal nonlinearity at `-14.96 dBm` (`224.85 mV` swing vs `3.28 kΩ` small-signal gain). Additionally, Gaussian noise is injected post-transient in MATLAB rather than propagated through the nonlinear devices (valid near sensitivity where the `16.07 mV` swing is small-signal).
-- **Noise & Photodiode Assumptions:** Shot/thermal noise are modelled (laser RIN and $1/f$ noise excluded), noise integration bands differ between ideal (`1 kHz–1.33 GHz`) and CMOS (`10–900 MHz`) models, and photodiode parameters ($C_j = 75\text{ fF}$, $I_{dark} = 0$) plus passive optical losses (`2 dB` coupler, `2 dB/cm` waveguide) are literature assumptions rather than EM-simulated.
-- **Process & Sweep Boundaries:** Verified at **1.25 Gb/s**; higher rates (e.g., 2.5 Gb/s) are limited by the input pole ($C_j = 75\text{ fF}$ + SKY130A gate capacitances) and exploratory width sweep boundary (`W_tia <= 10 µm`).
-
-## 11. Future work
-
-- Evaluate wider symmetric `1:1` buffers (e.g., `8/8` or `10/10`) or AC-coupled self-biasing between TIA and buffer to align DC thresholds at `0.80 V`, improve large-signal linearity, and determine whether `>900 MHz` bandwidth can be preserved (since `4/4` dropped to `441.2 MHz`).
-- Re-run PVT corners and Monte Carlo ($N = 100$) on the final buffer-aligned sizing, followed by post-layout parasitic extraction in Magic/KLayout.
-- Port the TIA core to a SiGe BiCMOS process (e.g., the open **IHP SG13G2** PDK) to target 5–10 Gb/s operation, and integrate a Verilog Clock-and-Data Recovery (CDR) back-end.
+1. Generate the stimulus: run `matlab/data.m` to create `iph_pwl.inc` (1.25 Gb/s NRZ-OOK, 4 PRBS7 cycles = 406.4 ns). The first line must be `I_ph 0 Iph DC <mean> PWL(` with `<mean>` the average of the samples (25.54u at -14.96 dBm).
+2. Run ngspice from `ngspice/cmos` (all netlists use node `Iph` for the photodiode).
+3. `tia_cmos_tran.spice` writes `vout_definitivo.txt`; copy it next to `matlab/eye_diagram.m` and run it (needs the Communications Toolbox for `eyediagram`).
+4. Layout: `cd photonics && PDK="" python3 link.py && PDK="" klayout -l link.lyp link.gds`.
 
 ## 12. References
 
-1. E. Säckinger, *Analysis and Design of Transimpedance Amplifiers for Optical Receivers*, Wiley (bandwidth and noise equations).
-2. B. Razavi, *Design of Integrated Circuits for Optical Communications*, Wiley (CMOS TIA benchmark and eye/BER methodology).
-3. S. M. Sze & K. K. Ng, *Physics of Semiconductor Devices*, Wiley (Ge-on-Si PIN photodetector responsivity and junction capacitance).
-4. SkyWater Open-Source PDK (`sky130A`) Documentation & BSIM4 Device Models.
+- E. Sackinger, *Analysis and Design of Transimpedance Amplifiers for Optical Receivers*, Wiley.
+- B. Razavi, *Design of Integrated Circuits for Optical Communications*, Wiley.
+- S. M. Sze and K. K. Ng, *Physics of Semiconductor Devices*, Wiley.
+- SkyWater Open-Source PDK (sky130A) documentation and BSIM4 device models.
 
 ## License
 
-MIT. See [`LICENSE`](LICENSE).
+MIT. See LICENSE.
 
 ## Author
 
-Ferran Freixas Carbó · ferranfreixas7@gmail.com
+Ferran Freixas Carbo - ferranfreixas7@gmail.com
