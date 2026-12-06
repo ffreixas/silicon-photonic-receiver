@@ -1,9 +1,15 @@
 clear; clc;
 
-Rb = 1.25e9; n = 32; ts = 1 / (Rb * n);
-Pavg = 1e-3 * 10^(-14.96 / 10); ER = 10^(8 / 10);
+Rb = 1.25e9;                   
+n = 32;                         
+Pavg = 1e-3 * 10^(-14.96 / 10); 
+ER = 10^(8 / 10);               
+R = 0.8;                        
+Idark = 5e-9;                      
 
-reg = ones(1, 7); bits = zeros(1, 127);
+ts = 1 / (Rb * n);
+reg = ones(1, 7);
+bits = zeros(1, 127);
 for k = 1:127
     bits(k) = reg(7);
     reg = [xor(reg(7), reg(6)), reg(1:6)];
@@ -13,10 +19,11 @@ t = (0 : length(seq)-1) * ts;
 
 P1 = 2 * Pavg * ER / (ER + 1);
 P0 = 2 * Pavg / (ER + 1);
-Iph = 0.8 * (P0 + (P1 - P0) * seq);
+Iph = Idark + R * (P0 + (P1 - P0) * seq);
+Idc = Idark + R * Pavg;
 
 fid = fopen('iph_pwl.inc', 'w');
-fprintf(fid, 'Iph 0 D PWL(\n');
+fprintf(fid, 'Iph 0 Iph DC %.6e PWL(\n', Idc);
 fprintf(fid, '+ %.6e %.6e\n', [t; Iph]);
 fprintf(fid, ')\n');
 fclose(fid);
