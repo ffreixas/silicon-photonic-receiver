@@ -1,18 +1,15 @@
 ** sch_path: /foss/designs/Photodiode.spice
-**.subckt Photodiode Vout
-*.opin Vout
-C_j net3 0 75f
-R_sh net3 0 10Meg
-R_s net3 net1 20
+
+C_j Iph 0 75f
+R_sh Iph 0 10Meg
+R_s Iph net1 20
 Rf net2 vtia 1k
 Cf net2 vtia 125f
 C_L Vout 0 25f
 C_ac net1 net2 1n
 xTIA net2 vtia cmos
 xbuffer vtia Vout buffer
-I0 net3 net4 DC 25u AC 1
-**** begin user architecture code
-
+I0 0 Iph DC 0 AC 1
 
 .lib /foss/pdks/ciel/sky130/versions/1689ac3f2dc763876eaf967227c7dfe831b031ae/sky130A/libs.tech/ngspice/sky130.lib.spice tt
 .param vdd_val = 1.8
@@ -20,7 +17,6 @@ I0 net3 net4 DC 25u AC 1
 
 .control
 let v_sup = 1.8
-let zt_ref = 0
 
 op
 let p_tia = abs(v.xtia.vdd#branch) * v_sup
@@ -29,50 +25,28 @@ let p_total_mW = (p_tia + p_buf) * 1000
 print p_tia*1000 p_buf*1000 p_total_mW
 
 ac dec 100 1k 100G
-meas ac zt_db find vdb(vout) at = 10Meg
-meas ac zt_max max vdb(vout) from = 1Meg to = 10G
+meas ac zt_db find vdb(vout) at=10Meg
+meas ac zt_ohms find vm(vout) at=10Meg
+meas ac zt_max max vdb(vout) from=1Meg to=10G
 let zt_3dB = zt_db - 3
-meas ac f_3dB when vdb(vout) = $&zt_3dB fall=1
-
-meas ac zt_ohms find vm(vout) at = 10Meg
+meas ac f_3dB when vdb(vout)=$&zt_3dB fall=1
 let const.zt_ref = zt_ohms
 
 noise v(vout) I0 dec 100 10Meg 900Meg
 let vout_noise_mV = onoise_total * 1000
-let in_rms_uA = (onoise_total / const.zt_ref) * 1e6
-print vout_noise_mV in_rms_uA
+let in_rms_nA = (onoise_total / const.zt_ref) * 1e9
+print vout_noise_mV in_rms_nA
 .endc
-.save all
 
-
-
-**** end user architecture code
-**.ends
-
-* expanding   symbol:  cmos.sym # of pins=2
-** sym_path: /foss/designs/cmos.sym
-** sch_path: /foss/designs/cmos.sch
 .subckt cmos Vin Vout
-*.opin Vout
-*.ipin Vin
-XM1 Vout Vin 0 0 sky130_fd_pr__nfet_01v8 L=0.15 W=10 nf=1 ad=2.9 as=2.9 pd=20.58 ps=20.58 nrd=0.029 nrs=0.029 sa=0 sb=0 sd=0
-+ mult=1
-XM2 Vout Vin net1 net1 sky130_fd_pr__pfet_01v8 L=0.15 W=10 nf=1 ad=2.9 as=2.9 pd=20.58 ps=20.58 nrd=0.029 nrs=0.029 sa=0 sb=0 sd=0
-+ mult=1
+XM1 Vout Vin 0 0 sky130_fd_pr__nfet_01v8 L=0.15 W=10 nf=1 ad=2.9 as=2.9 pd=20.58 ps=20.58 nrd=0.029 nrs=0.029 sa=0 sb=0 sd=0 mult=1
+XM2 Vout Vin net1 net1 sky130_fd_pr__pfet_01v8 L=0.15 W=10 nf=1 ad=2.9 as=2.9 pd=20.58 ps=20.58 nrd=0.029 nrs=0.029 sa=0 sb=0 sd=0 mult=1
 Vdd net1 0 {vdd_val}
 .ends
 
-
-* expanding   symbol:  buffer.sym # of pins=2
-** sym_path: /foss/designs/buffer.sym
-** sch_path: /foss/designs/buffer.sch
 .subckt buffer Vin Vout
-*.opin Vout
-*.ipin Vin
-XM1 Vout Vin 0 0 sky130_fd_pr__nfet_01v8 L=0.15 W=4 nf=1 ad=1.16 as=1.16 pd=8.58 ps=8.58 nrd=0.0725 nrs=0.0725 sa=0 sb=0 sd=0
-+ mult=1
-XM2 Vout Vin net1 net1 sky130_fd_pr__pfet_01v8 L=0.15 W=12 nf=1 ad=3.48 as=3.48 pd=24.58 ps=24.58 nrd=0.0241666666666667
-+ nrs=0.0241666666666667 sa=0 sb=0 sd=0 mult=1
+XM1 Vout Vin 0 0 sky130_fd_pr__nfet_01v8 L=0.15 W=4 nf=1 ad=1.16 as=1.16 pd=8.58 ps=8.58 nrd=0.0725 nrs=0.0725 sa=0 sb=0 sd=0 mult=1
+XM2 Vout Vin net1 net1 sky130_fd_pr__pfet_01v8 L=0.15 W=12 nf=1 ad=3.48 as=3.48 pd=24.58 ps=24.58 nrd=0.0241666666666667 nrs=0.0241666666666667 sa=0 sb=0 sd=0 mult=1
 Vdd net1 0 {vdd_val}
 .ends
 
