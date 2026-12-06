@@ -11,7 +11,7 @@ xTIA net2 vtia cmos
 xbuffer vtia Vout buffer
 
 .lib /foss/pdks/ciel/sky130/versions/1689ac3f2dc763876eaf967227c7dfe831b031ae/sky130A/libs.tech/ngspice/sky130.lib.spice tt
-.include iph_pwl.inc
+.include /foss/designs/iph_pwl.inc
 .param vdd_val = 1.8
 .temp 27
 
