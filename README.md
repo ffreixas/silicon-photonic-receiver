@@ -2,7 +2,7 @@
 
 End-to-end design and simulation of an integrated optical receiver front-end: from optical power at 1550 nm, through a germanium PIN photodiode, a CMOS transimpedance amplifier (TIA) and an output buffer, to eye diagrams and bit-error-rate (BER) estimates. Built with an open-source flow (Xschem, ngspice, GDSFactory, KLayout) plus MATLAB for system-level modelling.
 
-**Status: simulation-only project.** Nothing was fabricated or measured. Results come from transistor-level SPICE simulation of the SKY130A design (tt corner, 27 C, VDD = 1.8 V); the optical channel and photodiode parameters are literature assumptions.
+**Status: simulation-only project.** Nothing was fabricated or measured. Results come from transistor-level SPICE simulation of the SKY130A design (tt corner, 27ºC, VDD = 1.8 V); the optical channel and photodiode parameters are literature assumptions.
 
 ## TL;DR
 
@@ -41,7 +41,7 @@ SkyWater SKY130A (130 nm CMOS, VDD = 1.8 V). The TIA is a self-biased inverter (
 
 ## 4. Key results
 
-All values: 10/10 + 12/4, tt corner, 27 C, VDD = 1.8 V, Pavg = -14.96 dBm unless stated.
+All values: 10/10 + 12/4, tt corner, 27ºC, VDD = 1.8 V, Pavg = -14.96 dBm unless stated.
 
 | Category | Parameter | Value | Notes |
 |---|---|---|---|
