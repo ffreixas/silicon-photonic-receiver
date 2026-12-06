@@ -22,6 +22,7 @@ let ref_noise_nA = vector(points)
 let P_DC_mW = vector(points)
 let bw_vec_MHz = vector(points)
 let zt_vec_dB = vector(points)
+let zt_actual = 0
 let run = 1
 let vdd_val = 1.8
 
@@ -38,13 +39,14 @@ foreach Rf_value 1000 2000 3000 4000 5000
   let zt_3dB = zt_val - 3
   meas ac f_cut when vdb(vout)=$&zt_3dB fall=1
   meas ac zt_ohms find vm(vout) at=10Meg
+  let const.zt_actual = zt_ohms
 
   let const.rf_vec_kOhm[run - 1] = $Rf_value / 1000
   let const.zt_vec_dB[run - 1] = zt_val
   let const.bw_vec_MHz[run - 1] = f_cut / 1e6
 
   noise v(vout) I0 dec 100 10Meg 900Meg
-  let const.ref_noise_nA[run - 1] = (onoise_total / zt_ohms) * 1e9
+  let const.ref_noise_nA[run - 1] = (onoise_total / const.zt_actual) * 1e9
 
   let const.run = const.run + 1
 end
