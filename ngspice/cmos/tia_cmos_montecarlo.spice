@@ -12,7 +12,7 @@ xbuffer vtia Vout buffer
 I0 0 Iph DC 0 AC 1
 
 .lib /foss/pdks/ciel/sky130/versions/1689ac3f2dc763876eaf967227c7dfe831b031ae/sky130A/libs.tech/ngspice/sky130.lib.spice tt_mm
-.param vdd_val=1.80
+.param vdd_val = 1.80
 .temp 27
 
 .save v(vout)
