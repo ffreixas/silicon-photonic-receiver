@@ -22,8 +22,12 @@ P0 = 2 * Pavg / (ER + 1);
 Iph = Idark + R * (P0 + (P1 - P0) * seq);
 Idc = Idark + R * Pavg;
 
-fid = fopen('iph_pwl.inc', 'w');
-fprintf(fid, 'Iph 0 Iph DC %.6e PWL(\n', Idc);
-fprintf(fid, '+ %.6e %.6e\n', [t; Iph]);
-fprintf(fid, ')\n');
+Iac = [0, Iph - Idc];
+t_ac = [0, t + 1e-15];
+
+fid = fopen('iph_pwl_def.inc', 'w');
+fprintf(fid, 'Idc 0 Iph DC %.6e\n', Idc);
+fprintf(fid, 'Iac 0 Iph PWL(\n');
+fprintf(fid, '+ %.6e %.6e\n', [t_ac; Iac]);
+fprintf(fid, '+ )\n');
 fclose(fid);
