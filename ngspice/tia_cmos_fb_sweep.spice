@@ -1,4 +1,4 @@
-** sch_path: /foss/designs/tia_cmos_rf_sweep.spice
+** sch_path: /foss/designs/tia_cmos_fb_sweep.spice
 
 C_j Iph 0 75f
 R_sh Iph 0 10Meg
@@ -16,8 +16,9 @@ I0 0 Iph DC 0 AC 1
 .param vdd_val = 1.80
 
 .control
-let points = 5
+let points = 30
 let rf_vec_kOhm = vector(points)
+let cf_vec_fF = vector(points)
 let ref_noise_nA = vector(points)
 let P_DC_mW = vector(points)
 let bw_vec_MHz = vector(points)
@@ -26,34 +27,37 @@ let zt_actual = 0
 let run = 1
 let vdd_val = 1.8
 
-foreach Rf_value 1000 2000 3000 4000 5000
+foreach Rf_value 1000 1500 2000 2500 3000
   alter Rf = $Rf_value
-  let Cf_value = 125e-12 / $Rf_value
-  alter Cf = $&Cf_value
 
-  op
-  let const.P_DC_mW[run - 1] = (abs(v.xtia.vdd#branch) + abs(v.xbuffer.vdd#branch)) * vdd_val * 1000
+  foreach Cf_value 0 25f 50f 75f 100f 125f
+    alter Cf = $Cf_value
 
-  ac dec 100 1k 100G
-  meas ac zt_val find vdb(vout) at=10Meg
-  let zt_3dB = zt_val - 3
-  meas ac f_cut when vdb(vout)=$&zt_3dB fall=1
-  meas ac zt_ohms find vm(vout) at=10Meg
-  let const.zt_actual = zt_ohms
+    op
+    let const.P_DC_mW[run - 1] = (abs(v.xtia.vdd#branch) + abs(v.xbuffer.vdd#branch)) * vdd_val * 1000
 
-  let const.rf_vec_kOhm[run - 1] = $Rf_value / 1000
-  let const.zt_vec_dB[run - 1] = zt_val
-  let const.bw_vec_MHz[run - 1] = f_cut / 1e6
+    ac dec 100 1k 100G
+    meas ac zt_val find vdb(vout) at=10Meg
+    let zt_3dB = zt_val - 3
+    meas ac f_cut when vdb(vout)=$&zt_3dB fall=1
+    meas ac zt_ohms find vm(vout) at=10Meg
+    let const.zt_actual = zt_ohms
 
-  noise v(vout) I0 dec 100 10Meg 900Meg
-  let const.ref_noise_nA[run - 1] = (onoise_total / const.zt_actual) * 1e9
+    let const.rf_vec_kOhm[run - 1] = $Rf_value / 1000
+    let const.cf_vec_fF[run - 1] = $Cf_value * 1e15
+    let const.zt_vec_dB[run - 1] = zt_val
+    let const.bw_vec_MHz[run - 1] = f_cut / 1e6
 
-  let const.run = const.run + 1
+    noise v(vout) I0 dec 100 10Meg 900Meg
+    let const.ref_noise_nA[run - 1] = (onoise_total / const.zt_actual) * 1e9
+
+    let const.run = const.run + 1
+  end
 end
 
 setplot const
-print rf_vec_kOhm zt_vec_dB bw_vec_MHz ref_noise_nA P_DC_mW
-wrdata rf_sweep.txt rf_vec_kOhm zt_vec_dB bw_vec_MHz ref_noise_nA P_DC_mW
+print rf_vec_kOhm cf_vec_fF zt_vec_dB bw_vec_MHz ref_noise_nA P_DC_mW
+wrdata rf_cf_sweep.txt rf_vec_kOhm cf_vec_fF zt_vec_dB bw_vec_MHz ref_noise_nA P_DC_mW
 .endc
 
 .subckt cmos Vin Vout
