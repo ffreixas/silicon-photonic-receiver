@@ -22,6 +22,7 @@ let mc_runs = 100
 let run = 1
 let bw_vec = vector(mc_runs)
 let zt_vec = vector(mc_runs)
+let pk_vec = vector(mc_runs)
 
 dowhile run <= mc_runs
   mc_source
@@ -31,6 +32,7 @@ dowhile run <= mc_runs
   meas ac f_cut when vdb(vout)=$&zt_3dB fall=1
   let zt_vec[run - 1] = zt_val
   let bw_vec[run - 1] = f_cut / 1e6
+  let pk_vec[run - 1] = vecmax(vdb(vout)) - zt_val
   let run = run + 1
 end
 
@@ -38,9 +40,11 @@ let bw_mean = mean(bw_vec)
 let bw_std  = stddev(bw_vec)
 let zt_mean = mean(zt_vec)
 let zt_std  = stddev(zt_vec)
+let pk_max  = vecmax(pk_vec)
 
 print bw_mean bw_std bw_mean-3*bw_std bw_mean+3*bw_std
 print zt_mean zt_std
+print pk_max
 .endc
 
 .subckt cmos Vin Vout
