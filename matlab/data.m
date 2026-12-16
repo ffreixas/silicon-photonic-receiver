@@ -20,11 +20,12 @@ t = (0 : length(seq)-1) * ts;
 P1 = 2 * Pavg * ER / (ER + 1);
 P0 = 2 * Pavg / (ER + 1);
 Iph = Idark + R * (P0 + (P1 - P0) * seq);
+Idc = Idark + R * Pavg;
 
-Imean = mean(Iph); 
+I_pwl = [Idc, Iph(2:end)];
 
 fid = fopen('iph_pwl.inc', 'w');
-fprintf(fid, 'I_ph 0 Iph DC %.6e PWL(\n', Imean);
-fprintf(fid, '+ %.6e %.6e\n', [t; Iph]);
+fprintf(fid, 'Iac 0 Iph DC %.6e PWL(\n', Idc);
+fprintf(fid, '+ %.6e %.6e\n', [t; I_pwl]);
 fprintf(fid, '+ )\n');
 fclose(fid);
