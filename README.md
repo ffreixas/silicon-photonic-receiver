@@ -179,7 +179,7 @@ silicon-photonic-receiver/
  
 1. Generate the stimulus: run `matlab/data.m` to create `iph_pwl.inc` (1.25 Gb/s NRZ-OOK, 4 PRBS7 cycles = 406.4 ns). The first line must be `I_ph 0 Iph DC <mean> PWL(` with `<mean>` the average of the samples (25.54u at -14.96 dBm).
 2. Run ngspice from `ngspice/cmos` (all netlists use node `Iph` for the photodiode). In xschem, press Netlist again after every edit of the schematic or the `.inc` file before simulating.
-3. `tia_cmos_tran.spice` writes `vout_definitivo.txt`; copy it next to `matlab/eye_diagram.m` and run it (needs the Communications Toolbox for `eyediagram`). Set `f3dB`, `in_rms` and `zt` in the script to the values of the sizing being simulated (1169.18e6, 184.18e-9 and 10263.8 for the final one).
+3. `tia_cmos_tran.spice` writes `vout.txt`; copy it next to `matlab/eye_diagram.m` and run it (needs the Communications Toolbox for `eyediagram`). Set `f3dB`, `in_rms` and `zt` in the script to the values of the sizing being simulated (1169.18e6, 184.18e-9 and 10263.8 for the final one).
 4. Layout: `cd photonics && PDK="" python3 link.py && PDK="" klayout -l link.lyp link.gds`.
  
 ## License
