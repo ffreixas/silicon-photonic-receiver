@@ -16,7 +16,7 @@ I0 0 Iph DC 0 AC 1
 .param vdd_val = 1.80
 
 .control
-let points = 30
+let points = 14
 let rf_vec_kOhm = vector(points)
 let cf_vec_fF = vector(points)
 let ref_noise_nA = vector(points)
@@ -27,10 +27,10 @@ let zt_actual = 0
 let run = 1
 let vdd_val = 1.8
 
-foreach Rf_value 1000 1500 2000 2500 3000
+foreach Rf_value 2000 2500
   alter Rf = $Rf_value
 
-  foreach Cf_value 0 25f 50f 75f 100f 125f
+  foreach Cf_value 10f 15f 20f 25f 30f 35f 40f
     alter Cf = $Cf_value
 
     op
@@ -48,7 +48,7 @@ foreach Rf_value 1000 1500 2000 2500 3000
     let const.zt_vec_dB[run - 1] = zt_val
     let const.bw_vec_MHz[run - 1] = f_cut / 1e6
 
-    noise v(vout) I0 dec 100 10Meg 900Meg
+    noise v(vout) I0 dec 100 10Meg 5G
     let const.ref_noise_nA[run - 1] = (onoise_total / const.zt_actual) * 1e9
 
     let const.run = const.run + 1
