@@ -18,7 +18,7 @@ I0 0 Iph DC 0 AC 1
 .save v(vout)
 
 .control
-let mc_runs = 100
+let mc_runs = 500
 let run = 1
 let bw_vec = vector(mc_runs)
 let zt_vec = vector(mc_runs)
@@ -41,10 +41,13 @@ let bw_std  = stddev(bw_vec)
 let zt_mean = mean(zt_vec)
 let zt_std  = stddev(zt_vec)
 let pk_max  = vecmax(pk_vec)
+let ok = bw_vec > 875
+let yield_pct = sum(ok) / mc_runs * 100
 
 print bw_mean bw_std bw_mean-3*bw_std bw_mean+3*bw_std
 print zt_mean zt_std
 print pk_max
+print yield_pct
 .endc
 
 .subckt cmos Vin Vout
