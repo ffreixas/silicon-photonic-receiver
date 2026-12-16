@@ -32,10 +32,11 @@ let zt_3dB = zt_db - 3
 meas ac f_3dB when vdb(vout)=$&zt_3dB fall=1
 let const.zt_ref = zt_ohms
 
-noise v(vout) I0 dec 100 10Meg 900Meg
-let vout_noise_mV = onoise_total * 1000
-let in_rms_nA = (onoise_total / const.zt_ref) * 1e9
-print vout_noise_mV in_rms_nA
+foreach fmax 2G 3G 5G 10G
+  noise v(vout) I0 dec 100 10Meg $fmax
+  let in_rms_nA = (onoise_total / const.zt_ref) * 1e9
+  echo fmax=$fmax in_rms_nA=$&in_rms_nA
+end
 .endc
 
 .subckt cmos Vin Vout
