@@ -53,14 +53,14 @@ device=resistor
 m=1}
 C {gnd.sym} 170 -380 0 0 {name=l1 lab=0}
 C {res.sym} 600 -430 3 0 {name=Rf
-value=1k
+value=2.5k
 footprint=1206
 device=resistor
 m=1}
 C {opin.sym} 930 -310 0 0 {name=p2 lab=Vout}
 C {capa.sym} 600 -490 3 0 {name=Cf
 m=1
-value=125f
+value=20f
 footprint=1206
 device="ceramic capacitor"}
 C {capa.sym} 920 -280 0 0 {name=C_L
