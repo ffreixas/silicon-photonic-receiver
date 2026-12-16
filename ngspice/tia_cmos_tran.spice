@@ -11,7 +11,7 @@ xTIA net2 vtia cmos
 xbuffer vtia Vout buffer
 
 .lib /foss/pdks/ciel/sky130/versions/1689ac3f2dc763876eaf967227c7dfe831b031ae/sky130A/libs.tech/ngspice/sky130.lib.spice tt
-.include /foss/designs/iph_pwl.inc
+.include /foss/designs/iph_pwl_new.inc
 .param vdd_val = 1.8
 .temp 27
 
@@ -21,10 +21,14 @@ xbuffer vtia Vout buffer
 .control
 run
 print v(vtia)[0] v(vout)[0]
-meas tran vtia_mean avg v(vtia)
-meas tran vout_mean avg v(vout)
+meas tran vtia_mean avg v(vtia) from=101.6n to=406.4n
+meas tran vout_mean avg v(vout) from=101.6n to=406.4n
+meas tran vout_max  max v(vout) from=101.6n to=406.4n
+meas tran vout_min  min v(vout) from=101.6n to=406.4n
+meas tran vtia_max  max v(vtia) from=101.6n to=406.4n
+meas tran vtia_min  min v(vtia) from=101.6n to=406.4n
 linearize v(vout)
-wrdata vout.txt v(vout)
+wrdata /foss/designs/res1_vout.txt v(vout)
 plot v(vout) xlimit 0 30n
 .endc
 
