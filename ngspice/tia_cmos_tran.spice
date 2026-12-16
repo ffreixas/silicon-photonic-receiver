@@ -28,7 +28,7 @@ meas tran vout_min  min v(vout) from=101.6n to=406.4n
 meas tran vtia_max  max v(vtia) from=101.6n to=406.4n
 meas tran vtia_min  min v(vtia) from=101.6n to=406.4n
 linearize v(vout)
-wrdata /foss/designs/res1_vout.txt v(vout)
+wrdata /foss/designs/vout.txt v(vout)
 plot v(vout) xlimit 0 30n
 .endc
 
