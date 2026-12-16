@@ -1,11 +1,11 @@
 clear; clc;
 
-Rb = 1.25e9;                   
-n = 32;                         
-Pavg = 1e-3 * 10^(-14.96 / 10); 
-ER = 10^(8 / 10);               
-R = 0.8;                        
-Idark = 5e-9;                      
+Rb = 1.25e9;              
+n = 32;                   
+Pavg = 1e-3 * 10^(-14.96 / 10);
+ER = 10^(8 / 10);              
+R = 0.8;                    
+Idark = 5e-9;                  
 
 ts = 1 / (Rb * n);
 reg = ones(1, 7);
@@ -25,7 +25,7 @@ Idc = Idark + R * Pavg;
 I_pwl = [Idc, Iph(2:end)];
 
 fid = fopen('iph_pwl.inc', 'w');
-fprintf(fid, 'Iac 0 Iph DC %.6e PWL(\n', Idc);
+fprintf(fid, 'I_ph 0 Iph DC %.6e PWL(\n', Idc);
 fprintf(fid, '+ %.6e %.6e\n', [t; I_pwl]);
 fprintf(fid, '+ )\n');
 fclose(fid);
